@@ -150,3 +150,106 @@ figcaption a {
 .viewer p {
   text-align: center;
 }
+.job-actions,
+.run-detection,
+.mode,
+.people,
+.person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.run-detection {
+  margin-top: 20px;
+  padding: 18px;
+  gap: 14px;
+  background: #edf9f6;
+  border-radius: 12px;
+  justify-content: space-between;
+}
+.run-detection p {
+  margin-top: 4px;
+}
+.mode {
+  background: #edf2f5;
+  padding: 4px;
+  border-radius: 11px;
+  gap: 2px;
+}
+.mode button {
+  padding: 7px 13px;
+  font-size: 13px;
+  color: #526278;
+}
+.mode [aria-pressed="true"] {
+  color: var(--accent);
+  background: white;
+  box-shadow: 0 1px 4px #14344a18;
+}
+.legend {
+  font-size: 13px;
+}
+.people {
+  gap: 6px;
+  font-size: 12px;
+  padding: 0 12px 14px;
+}
+.people strong {
+  width: 100%;
+  color: #425669;
+}
+.person {
+  background: #f2f6f9;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.person i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid #13354920;
+}
+.color-0 {
+  background: #39e268;
+}
+.color-1 {
+  background: #ffc500;
+}
+.color-2 {
+  background: #40d8ff;
+}
+.color-3 {
+  background: #ff87de;
+}
+.viewer .people {
+  justify-content: center;
+  text-align: center;
+}
+.viewer .mode button {
+  font-size: 12px;
+}
+@media (max-width: 510px) {
+  .viewer .mode {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+  .viewer img {
+    max-height: 48vh;
+  }
+}
+.color-4 {
+  background: #ff8472;
+}
+.color-5 {
+  background: #abaafa;
+}
+.gallery.tracked {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 288px), 1fr));
+}
+.gallery.tracked img {
+  aspect-ratio: 4/3;
+}

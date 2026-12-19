@@ -15,3 +15,15 @@ Cognitive_Monitoring_Dataset/
 *.onnx
 *.h5
 *.avi
+# Private video jobs, inference artifacts and optional smoke-test media
+backend/.models/
+backend/.fixtures/
+job-*/
+*.onnx.data
+*.weights
+*.engine
+*.partial
+*.tmp
+*.[Mm][Pp]4
+*.[Mm][Oo][Vv]
+*.[Aa][Vv][Ii]

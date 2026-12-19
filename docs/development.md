@@ -10,7 +10,9 @@ Start with the [local setup](../README.md#local-development). The API process ru
 - With FFmpeg installed, generate a three-second test clip outside the checkout using `ffmpeg -f lavfi -i testsrc2=size=320x180:rate=12:duration=3 -c:v libx264 -pix_fmt yuv420p /tmp/carespace-demo.mp4`. Upload it at two samples per second. Expect 36 decoded frames and six JPEGs from 0.000 through 2.500 seconds. Open and download a frame, then delete results.
 - Reject an empty file and a text file renamed to .mp4. Test an unsupported codec or damaged clip and confirm the UI returns a readable error. Check server logs if access or storage fails.
 - Deny camera access and verify the error. Allow access on localhost or HTTPS, start a preview and leave the page. The browser camera indicator should turn off when no other tabs use the device.
-- Confirm notifications, messaging, acknowledgements, detection and training remain inactive.
+- Provision the pinned YOLOX model and OpenCV pedestrian clip from backend with `python -m app.services.human_detection.assets --test-video` using the virtual environment. Convert the first three seconds of .fixtures/vtest.avi to MP4, sample at 2 fps, start Human Detection and compare original and annotated downloads. Confirm the track labels and frame-local IDs remain readable at phone width.
+- Run backend tests with default settings. The regression sequence checks sample images without people, with one person, and with multiple people. It also checks entry, exit, short gaps, expiry, and a crossing near a sign. The sample helped tune the tracker. These checks are not an independent accuracy benchmark.
+- Confirm notifications, messaging, acknowledgements, fall detection and training remain inactive.
 - Run npm run build followed by npm run preview from frontend to inspect the static build. Without VITE_API_URL it should show Not configured. To check a connected preview, include the exact preview origin in CORS_ORIGINS and rebuild with VITE_API_URL pointing to the API.
 
 ## Connect the dataset during training

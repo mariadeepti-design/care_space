@@ -4,11 +4,11 @@
 
 The browser loads the React single-page app. React Router selects a page, the shared shell owns temporary event history, and Dashboard checks FastAPI on mount and on manual refresh. The five-second timeout, failed requests and unexpected health payloads produce an unavailable state. The health response describes HTTP service liveness only.
 
-Media remains separate from this request path. Video Analysis uses a temporary object URL. Live Monitoring requests only a camera track after user action. Closing the preview or leaving its route revokes the URL or stops the tracks. No database, patient identity, alert queue, training worker or inference runtime exists.
+Media remains separate from this request path. Video Analysis uses a temporary object URL. Live Monitoring requests only a camera track after user action. Closing the preview or leaving its route revokes the URL or stops the tracks. Person detection runs only on extracted frames after an explicit request. There is no patient identity store, alert queue or training worker.
 
 ## Video API
 
-The API runs as one process with a single extraction slot. Use a dedicated output volume per instance. The slot covers transfer and extraction. A concurrent upload returns HTTP 429. This design does not support replicas sharing storage.
+The API runs as one process with a single processing slot. Use a dedicated output volume per instance. Upload and extraction hold the slot together. Detection acquires it separately. A concurrent upload returns HTTP 429. This design does not support replicas sharing storage.
 
 | Method and path | Purpose |
 | --- | --- |
@@ -40,13 +40,19 @@ Each `VIDEO_OUTPUT_DIR/job-<id>/` contains a marker, atomically replaced `metada
 
 Use an access-controlled gateway and restrict storage and log access. CORS does not authenticate requests. A worker subprocess limits resource consumption but does not provide a security sandbox. Hostile uploads require isolation, patch management and rate limiting. For future horizontal scaling, move work to a durable queue and shared authorized artifact storage before enabling replicas.
 
+## Human detection and tracking
+
+The FastAPI video router accepts an on-demand detection request for a finished job. A CPU subprocess checks the configured model digest and creates one ONNX Runtime session for the whole sequence. The default is [YOLOX-Tiny](https://github.com/Megvii-BaseDetection/YOLOX) pretrained on COCO. The model receives top-left letterboxed BGR inputs with no normalization. The detector decodes stride 8, 16 and 32 predictions, filters on class zero and confidence, clips boxes to the original JPEG, then applies non-maximum suppression. Detection IDs start at one in each frame.
+
+The separate tracker uses SciPy linear assignment with a cost combining predicted box overlap, center and bottom-edge movement, size changes, time since last observation and coarse color medians from two clothing bands. Those colors stay in memory only. Motion extrapolation stops after 1.5 seconds. Geometric gates and unmatched assignment options prevent forcing every new detection onto an old track. Unmatched tracks generate no boxes and expire using source time. The algorithm uses no face matching or cross-video identifier. Track numbers restart with each job and colors may repeat.
+
+A worker publishes progress and final JSON atomically under the detection subdirectory. A job-level lock protects processing transitions against deletion and expiry. Expiration skips active detection jobs and startup marks interrupted work failed. A failed detection clears partial annotations. Original frames and their metadata remain unchanged. The parent directory owns both outputs and their retention period. See the [API table](../README.md#human-detection-api).
+
 ## Planned pipeline
 
 | Boundary | Future responsibility |
 | --- | --- |
-| ml/pipeline/human_detection | Locate people per frame |
 | ml/pipeline/pose_estimation | Extract keypoints with visibility and confidence information |
-| ml/pipeline/tracking | Associate multiple people across frames using session-scoped IDs |
 | ml/pipeline/activity_recognition | Classify temporal windows per track and handle insufficient evidence |
 | ml/pipeline/fall_detection | Identify possible falls with validated temporal rules and an uncertainty policy |
 

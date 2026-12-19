@@ -5,6 +5,7 @@ import os
 import shutil
 import time
 from pathlib import Path
+from threading import RLock
 from uuid import uuid4
 
 from dotenv import load_dotenv
@@ -18,7 +19,24 @@ if MAX_BYTES <= 0 or RETENTION_HOURS <= 0:
     raise ValueError("Upload size and retention must be positive")
 
 
+lifecycle = RLock()
+
+
+def detection(job: Path):
+    try:
+        return json.loads(
+            (job / "detection" / "metadata.json").read_text(encoding="utf8")
+        )
+    except FileNotFoundError:
+        return {"status": "idle"}
+
+
 def sweep(recover: bool = False) -> int:
+    with lifecycle:
+        return _sweep(recover)
+
+
+def _sweep(recover: bool) -> int:
     # Only remove expired jobs carrying our marker inside the configured root.
     count = 0
     for job in ROOT.glob("job-" + "[0-9a-f]" * 32):
@@ -29,12 +47,16 @@ def sweep(recover: bool = False) -> int:
             age = time.time() - marker.stat().st_mtime
         except FileNotFoundError:
             continue
-        if age > RETENTION_HOURS * 3600:
+        if age > RETENTION_HOURS * 3600 and (
+            recover or detection(job)["status"] != "processing"
+        ):
             shutil.rmtree(job, ignore_errors=True)
         elif recover:
             # This instance owns its root exclusively. An incomplete job at
             # startup was interrupted and will never receive another update.
             (job / "source").unlink(missing_ok=True)
+            if detection(job)["status"] == "processing":
+                fail(job / "detection", "Detection interrupted. Please retry.")
             metadata = job / "metadata.json"
             if (
                 not metadata.exists()

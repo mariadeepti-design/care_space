@@ -134,7 +134,7 @@ async def upload(
     if int(length) > storage.MAX_BYTES + 65536:
         raise HTTPException(413, "Upload exceeds the server size limit.")
     if not slot.acquire(blocking=False):
-        raise HTTPException(429, "An extraction is running. Please retry shortly.")
+        raise HTTPException(429, "Video processing is running. Please retry shortly.")
     queued = False
     try:
         async with (
@@ -172,25 +172,87 @@ def read_job(job_id: str):
 @router.get("/{job_id}")
 def status(job_id: JobId, response: Response):
     response.headers.update(PRIVATE)
-    return read_job(job_id)[1]
+    job, data = read_job(job_id)
+    if data["status"] == "complete":
+        result = storage.detection(job)
+        if result["status"] != "idle":
+            data["detection"] = result
+    return data
 
 
 @router.get("/{job_id}/frames/{index}")
-def image(job_id: JobId, index: int, download: bool = False):
+def image(job_id: JobId, index: int, download: bool = False, annotated: bool = False):
     job, data = read_job(job_id)
     if data["status"] != "complete" or not 0 <= index < data["extracted_count"]:
         raise HTTPException(404, "Frame unavailable.")
+    if annotated:
+        job = job / "detection"
+        if (
+            not (job / "frames" / f"{index}.jpg").is_file()
+            or storage.detection(job.parent)["status"] != "complete"
+        ):
+            raise HTTPException(404, "Annotated frame unavailable.")
+    prefix = "annotated-" if annotated else ""
     return FileResponse(
         job / "frames" / f"{index}.jpg",
         media_type="image/jpeg",
         headers=PRIVATE,
-        filename=f"frame-{index + 1}.jpg" if download else None,
+        filename=f"{prefix}frame-{index + 1}.jpg" if download else None,
     )
 
 
 @router.delete("/{job_id}", status_code=204)
 def delete(job_id: JobId):
-    job, data = read_job(job_id)
-    if data["status"] == "processing":
-        raise HTTPException(409, "Wait until extraction finishes.")
-    shutil.rmtree(job, ignore_errors=False)
+    with storage.lifecycle:
+        job, data = read_job(job_id)
+        if (
+            data["status"] == "processing"
+            or storage.detection(job)["status"] == "processing"
+        ):
+            raise HTTPException(409, "Wait until processing finishes.")
+        shutil.rmtree(job, ignore_errors=False)
+
+
+def detect_people(job: Path):
+    output = job / "detection"
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "app.services.human_detection.worker", str(job)],
+            check=True,
+            timeout=300,
+            env={**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
+        )
+    except subprocess.TimeoutExpired:
+        storage.fail(output, "Human detection timed out. Try fewer frames.")
+    except (OSError, subprocess.CalledProcessError):
+        storage.fail(
+            output,
+            "Human detection failed. Check the model configuration and disk space.",
+        )
+    finally:
+        slot.release()
+
+
+@router.post("/{job_id}/detections", status_code=202)
+def start_detection(job_id: JobId, tasks: BackgroundTasks):
+    with storage.lifecycle:
+        job, data = read_job(job_id)
+        if data["status"] != "complete":
+            raise HTTPException(
+                409, "Complete extraction before running human detection."
+            )
+        if storage.detection(job)["status"] in ("processing", "complete"):
+            raise HTTPException(
+                409, "Detection already started. Refresh to view results."
+            )
+        if not slot.acquire(blocking=False):
+            raise HTTPException(429, "Video processing is busy. Please retry shortly.")
+        try:
+            output = job / "detection"
+            output.mkdir(exist_ok=True)
+            storage.publish(output, status="processing", progress=0, processed=0)
+            tasks.add_task(detect_people, job)
+        except OSError as exc:
+            slot.release()
+            raise HTTPException(507, "Unable to save detection status.") from exc
+    return {"status": "processing", "progress": 0, "processed": 0}

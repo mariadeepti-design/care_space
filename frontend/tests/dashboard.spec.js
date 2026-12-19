@@ -1,11 +1,11 @@
 import { test, expect } from "@playwright/test";
 
-test("dashboard checks the FastAPI service and keeps detection inactive", async ({
+test("dashboard checks the FastAPI service and shows on-demand detection", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
-  await expect(page.getByText("Not loaded")).toBeVisible();
+  await expect(page.getByText("On demand")).toBeVisible();
   await expect(page.getByText("Inactive")).toBeVisible();
   await page.route("**/health", (route) => route.abort());
   await page.getByRole("button", { name: "Refresh API status" }).click();

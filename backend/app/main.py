@@ -31,7 +31,7 @@ async def lifespan(app: FastAPI):
 
 load_dotenv()
 origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
-app = FastAPI(title="CareSpace API", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="CareSpace API", version="0.3.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in origins.split(",") if origin.strip()],

@@ -13,10 +13,56 @@ function timestamp(frame) {
   return frame.timestamp_seconds.toFixed(3) + " s";
 }
 
+function People({ frame }) {
+  if (!frame) return null;
+  return (
+    <div className="people">
+      <strong>
+        {frame.people_count === 1 ? "1 person" : frame.people_count + " people"}
+      </strong>
+      {frame.people.map((person) => (
+        <span className="person" key={person.detection_id}>
+          <i className={"color-" + ((person.track_id - 1) % 6)} />
+          <b>T{person.track_id}</b> · D{person.detection_id} ·{" "}
+          {Math.round(100 * person.confidence)}%
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Mode({ original, setOriginal }) {
+  return (
+    <div className="mode" role="group" aria-label="Frame view">
+      <button aria-pressed={original} onClick={() => setOriginal(true)}>
+        Original
+      </button>
+      <button aria-pressed={!original} onClick={() => setOriginal(false)}>
+        Annotated
+      </button>
+    </div>
+  );
+}
+
 export default function Gallery({ job, id }) {
   const [index, select] = useState(0);
   const modal = useRef(null);
-  const url = (i) => videos + "/" + id + "/frames/" + i;
+  const [original, setOriginal] = useState(false);
+  const results = job.detection?.frames;
+  const annotated = !!results && !original;
+  const mode = results && (
+    <Mode original={original} setOriginal={setOriginal} />
+  );
+  const url = (i, download = false) =>
+    videos +
+    "/" +
+    id +
+    "/frames/" +
+    i +
+    "?annotated=" +
+    annotated +
+    "&download=" +
+    download;
   const current = job.frames[index];
   const metrics = [
     ["Duration", job.duration_seconds.toFixed(3) + " s"],
@@ -26,10 +72,7 @@ export default function Gallery({ job, id }) {
     ["Extracted", job.extracted_count],
   ];
   const download = (i) => (
-    <a
-      aria-label={"Download frame " + (i + 1)}
-      href={url(i) + "?download=true"}
-    >
+    <a aria-label={"Download frame " + (i + 1)} href={url(i, true)}>
       <Download size={18} />
     </a>
   );
@@ -49,10 +92,19 @@ export default function Gallery({ job, id }) {
       <Panel
         title="Frame gallery"
         action={
-          <span className="badge mint">{job.sample_fps} fps sampling</span>
+          mode || (
+            <span className="badge mint">{job.sample_fps} fps sampling</span>
+          )
         }
       >
-        <div className="gallery">
+        {results && (
+          <p className="legend">
+            {job.sample_fps} fps · <b>T</b> follows a track across frames.{" "}
+            <b>D</b> labels one detection in this frame. Percentages show model
+            confidence.
+          </p>
+        )}
+        <div className={results ? "gallery tracked" : "gallery"}>
           {job.frames.map((frame, i) => (
             <figure key={i}>
               <button
@@ -74,6 +126,7 @@ export default function Gallery({ job, id }) {
                 <span>{timestamp(frame)}</span>
                 {download(i)}
               </figcaption>
+              <People frame={results?.[i]} />
             </figure>
           ))}
         </div>
@@ -89,6 +142,7 @@ export default function Gallery({ job, id }) {
       >
         <div className="row">
           <h2>Source frame #{current.source_index + 1}</h2>
+          {mode}
           <button
             aria-label="Close frame"
             onClick={() => modal.current.close()}
@@ -107,6 +161,7 @@ export default function Gallery({ job, id }) {
             <ChevronRight />
           </button>
         </div>
+        <People frame={results?.[index]} />
         <p>
           PTS {current.pts} · Time base {current.time_base} s
         </p>

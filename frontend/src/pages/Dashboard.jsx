@@ -86,7 +86,7 @@ function Status() {
       <ul aria-live="polite">
         {[
           [Server, "Backend API", state],
-          [ScanLine, "Detection model", "Not loaded"],
+          [ScanLine, "Human detection", "On demand"],
           [BellRing, "Fall alerts", "Inactive"],
         ].map(([Icon, label, status]) => (
           <li key={label}>

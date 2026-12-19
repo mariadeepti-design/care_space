@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { UploadCloud, Film, ShieldCheck, Trash2 } from "lucide-react";
+import { ScanLine, UploadCloud, Film, ShieldCheck, Trash2 } from "lucide-react";
 import { Panel } from "../components";
 import { videos, request, upload } from "../api";
 import { LocalClip } from "./Preview";
@@ -18,6 +18,10 @@ export default function VideoAnalysis({ record }) {
   const [percent, setPercent] = useState(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
+  const detecting = starting || job?.detection?.status === "processing";
+  const detected = job?.detection?.status === "complete";
   const [deleting, setDeleting] = useState(false);
   const input = useRef(null),
     xhr = useRef(null);
@@ -46,7 +50,11 @@ export default function VideoAnalysis({ record }) {
         const result = await request("/" + id);
         if (stopped) return;
         setJob(result);
-        if (result.status === "processing") timer = setTimeout(poll, 650);
+        if (
+          result.status === "processing" ||
+          result.detection?.status === "processing"
+        )
+          timer = setTimeout(poll, 650);
       } catch (e) {
         if (!stopped) setError(e.message || "Could not retrieve results.");
       }
@@ -90,7 +98,22 @@ export default function VideoAnalysis({ record }) {
     );
   }
 
+  async function detect() {
+    setStarting(true);
+    setStartError("");
+    try {
+      const detection = await request("/" + id + "/detections", "POST");
+      setJob((previous) => ({ ...previous, detection }));
+      setRetry((n) => n + 1);
+    } catch (e) {
+      setStartError(e.message);
+    } finally {
+      setStarting(false);
+    }
+  }
+
   function reset() {
+    setStartError("");
     sessionStorage.removeItem(key);
     setFile(null);
     setId(null);
@@ -116,16 +139,27 @@ export default function VideoAnalysis({ record }) {
     <div className="analysis">
       <Panel
         title={
-          job?.status === "complete"
-            ? "Extraction complete"
-            : "Video & frame extraction"
+          detected
+            ? "Human detection complete"
+            : job?.status === "complete"
+              ? "Extraction complete"
+              : "Video & frame extraction"
         }
         action={
-          id && !busy ? (
-            <button className="secondary" disabled={deleting} onClick={remove}>
-              <Trash2 size={16} />
-              {deleting ? "Deleting…" : "Delete results"}
-            </button>
+          id && !busy && !detecting ? (
+            <div className="job-actions">
+              <button className="secondary" disabled={deleting} onClick={reset}>
+                Choose another video
+              </button>
+              <button
+                className="secondary"
+                disabled={deleting}
+                onClick={remove}
+              >
+                <Trash2 size={16} />
+                {deleting ? "Deleting…" : "Delete results"}
+              </button>
+            </div>
           ) : null
         }
       >
@@ -239,19 +273,54 @@ export default function VideoAnalysis({ record }) {
             Retry connection
           </button>
         )}
-        {id && !busy && (
-          <button className="secondary" onClick={reset}>
-            Choose another video
-          </button>
+        {job?.status === "complete" && !detected && !detecting && (
+          <>
+            <div className="run-detection">
+              <div>
+                <strong>Find people across frames</strong>
+                <p>
+                  Detect people and follow their movement through all{" "}
+                  {job.extracted_count} samples.
+                </p>
+              </div>
+              <button
+                className="primary"
+                disabled={deleting || !!error}
+                onClick={detect}
+              >
+                <ScanLine size={19} />
+                Human Detection
+              </button>
+            </div>
+            {(startError || job.detection?.error) && (
+              <p role="alert">{startError || job.detection.error}</p>
+            )}
+          </>
         )}
-        <p className="notice">
-          <ShieldCheck size={20} />
-          Only upload non-sensitive test clips. Previews stay local until
-          upload. The server removes the original after processing. Saved
-          results remain accessible by link until deleted or cleaned up
-          {limits ? " after " + limits.retention_hours + " hours" : ""}.
-          Choosing another video keeps saved results.
-        </p>
+        {detecting && !error && (
+          <div className="progress" role="status">
+            Detecting people · {job.detection?.processed || 0} of{" "}
+            {job.extracted_count} frames
+            <progress max="100" value={job.detection?.progress || undefined} />
+          </div>
+        )}
+        {job?.status === "complete" ? (
+          <p className="notice">
+            <ShieldCheck size={18} />
+            Saved frames remain accessible by link until deletion or expiry
+            {limits ? " after " + limits.retention_hours + " hours" : ""}.
+            Choosing another video keeps these results.
+          </p>
+        ) : (
+          <p className="notice">
+            <ShieldCheck size={20} />
+            Only upload non-sensitive test clips. Previews stay local until
+            upload. The server removes the original after processing. Saved
+            results remain accessible by link until deleted or cleaned up
+            {limits ? " after " + limits.retention_hours + " hours" : ""}.
+            Choosing another video keeps saved results.
+          </p>
+        )}
       </Panel>
       {job?.status === "complete" && <Gallery job={job} id={id} />}
     </div>
