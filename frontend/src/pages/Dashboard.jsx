@@ -1,3 +1,4 @@
+import { api } from "../api";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -38,10 +39,6 @@ const cards = [
     "purple",
   ],
 ];
-const api =
-  import.meta.env.VITE_API_URL?.replace(/\/$/, "") ||
-  (import.meta.env.DEV ? "" : null);
-
 function Status() {
   const [state, setState] = useState("Checking");
   const [attempt, refresh] = useState(0);

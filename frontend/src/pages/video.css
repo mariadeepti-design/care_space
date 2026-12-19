@@ -1,0 +1,152 @@
+.analysis .row,
+.controls,
+.file-row,
+.metrics,
+figcaption {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.drop {
+  margin-top: 20px;
+  border: 2px dashed #afd7d0;
+  background: #f5fbfa;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 46px 12px;
+  border-radius: 16px;
+}
+.drop strong {
+  font-size: 20px;
+}
+.drop .tile {
+  width: 56px;
+  height: 56px;
+}
+.analysis .notice {
+  font-size: 13px;
+  margin: 22px 0 0;
+}
+.file-row,
+.controls,
+.progress,
+.analysis [role="alert"],
+.analysis .panel > .secondary {
+  margin-top: 18px;
+}
+.file-row strong {
+  overflow-wrap: anywhere;
+}
+.file-row button,
+.controls button {
+  margin-left: auto;
+}
+.controls {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.controls label {
+  font-size: 14px;
+  font-weight: 700;
+}
+.controls input {
+  font: inherit;
+  border: 1px solid #a4bfc5;
+  border-radius: 9px;
+  width: 80px;
+  padding: 10px;
+  margin-left: 10px;
+}
+.progress progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+  margin-top: 8px;
+}
+.metrics {
+  justify-content: space-around;
+  margin: 20px 0;
+  gap: 12px;
+}
+.metrics div {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 16px;
+  flex: 1 1 125px;
+}
+.metrics dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.metrics dd {
+  margin: 5px 0 0;
+  font-weight: 800;
+  font-size: 18px;
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.gallery figure {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 0;
+}
+.gallery button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+}
+.gallery button svg {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: white;
+  background: #13233195;
+  padding: 4px;
+  width: 27px;
+  height: 27px;
+  border-radius: 6px;
+}
+.gallery img,
+.viewer img {
+  display: block;
+  width: 100%;
+  object-fit: contain;
+  background: #142735;
+}
+.gallery img {
+  aspect-ratio: 16/10;
+}
+figcaption {
+  padding: 12px;
+  font-size: 13px;
+}
+figcaption a {
+  margin-left: auto;
+  color: var(--accent);
+}
+.viewer {
+  width: min(94vw, 950px);
+  padding: 16px;
+}
+.viewer img {
+  max-height: 68vh;
+  margin: 12px 0;
+}
+.viewer h2,
+.viewer button,
+.viewer p {
+  margin: 0;
+}
+.viewer p {
+  text-align: center;
+}

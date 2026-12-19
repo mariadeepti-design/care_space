@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Video, Upload, ShieldCheck } from "lucide-react";
+import { Video, ShieldCheck } from "lucide-react";
 import { Empty, Panel } from "../components";
 
 function Media({ live, url, record }) {
@@ -54,7 +54,7 @@ function Media({ live, url, record }) {
         }
         onError={() =>
           setError(
-            "Preview unavailable. Try a browser-compatible MP4 or WebM clip.",
+            "Preview unavailable. This browser may lack the codec. You can still try extraction for MP4 or MOV.",
           )
         }
       />
@@ -63,59 +63,37 @@ function Media({ live, url, record }) {
   );
 }
 
-export default function Preview({ live, record }) {
-  const [source, setSource] = useState(null);
-  const input = useRef(null);
-  useEffect(
-    () => () => {
-      if (source && !live) URL.revokeObjectURL(source);
-    },
-    [source, live],
-  );
+export default function Camera({ record }) {
+  const [active, setActive] = useState(false);
   return (
     <>
-      <Panel title={live ? "Camera preview" : "Local video preview"}>
-        {source ? (
-          <Media live={live} url={source} record={record} />
+      <Panel title="Camera preview">
+        {active ? (
+          <Media live record={record} />
         ) : (
-          <Empty
-            icon={live ? Video : Upload}
-            title={live ? "Camera is off" : "Choose a test video"}
-          >
-            {live
-              ? "Allow camera access to see a local preview without audio."
-              : "Open an MP4 or WebM clip supported by your browser."}
+          <Empty icon={Video} title="Camera is off">
+            Allow camera access to see a local preview without audio.
           </Empty>
         )}
-        <input
-          type="file"
-          hidden
-          ref={input}
-          accept="video/mp4,video/webm"
-          onChange={(e) => {
-            const file = e.target.files[0];
-            if (file) setSource(URL.createObjectURL(file));
-            e.target.value = "";
-          }}
-        />
-        <button
-          className="primary center"
-          onClick={() =>
-            source
-              ? setSource(null)
-              : live
-                ? setSource(true)
-                : input.current.click()
-          }
-        >
-          {source ? "Close preview" : live ? "Start camera" : "Choose video"}
+        <button className="primary center" onClick={() => setActive(!active)}>
+          {active ? "Close preview" : "Start camera"}
         </button>
       </Panel>
       <p className="notice">
         <ShieldCheck size={20} />
-        Preview only. Media stays in your browser. Activity recognition, fall
-        detection and alerts are off.
+        Preview only. Camera video stays in this browser. Detection and alerts
+        are off.
       </p>
     </>
   );
+}
+
+export function LocalClip({ file, record }) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+  return url && <Media url={url} record={record} />;
 }

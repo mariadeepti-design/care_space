@@ -26,14 +26,15 @@ import {
 } from "lucide-react";
 import Dashboard from "./pages/Dashboard";
 import { Training, Caregiver, Patient, Reports } from "./pages/Workspace";
-import Preview from "./pages/Preview";
+import VideoAnalysis from "./pages/VideoAnalysis";
+import Camera from "./pages/Preview";
 import "@fontsource-variable/manrope";
 import "./style.css";
 
 const pages = [
   ["/", "Dashboard", LayoutDashboard, Dashboard, "Workspace"],
-  ["/video", "Video Analysis", FileVideo, Preview],
-  ["/live", "Live Monitoring", Video, Preview],
+  ["/video", "Video Analysis", FileVideo, VideoAnalysis],
+  ["/live", "Live Monitoring", Video, Camera],
   ["/patient", "Patient Portal", UserRound, Patient, "Care portals"],
   ["/caregiver", "Caregiver Portal", Users, Caregiver],
   ["/training", "Model Training", BrainCircuit, Training, "Insights"],
@@ -141,7 +142,7 @@ function App() {
                 element={
                   <Page
                     key={path}
-                    live={path === "/live"}
+
                     record={record}
                     events={events}
                   />
@@ -157,8 +158,8 @@ function App() {
         <h2>Using CareSpace</h2>
         <p>
           Choose Video Analysis to open a local clip or Live Monitoring to
-          preview a camera. Media stays in this browser. Reload to clear preview
-          history.
+          preview a camera. Previews stay local. Upload & extract sends the
+          selected clip to the API. Reload to clear preview history.
         </p>
         <p>
           This development version cannot detect falls, monitor safety or

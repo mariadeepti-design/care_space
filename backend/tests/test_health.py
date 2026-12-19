@@ -1,21 +1,22 @@
-"""Run against a local API with default development CORS settings."""
-import json
 import unittest
-from urllib.request import Request, urlopen
+
+from fastapi.testclient import TestClient
+
+from app.main import app
 
 
 class HealthTests(unittest.TestCase):
+    client = TestClient(app)
+
     def test_local_dashboard(self):
         origin = "http://localhost:5173"
-        request = Request("http://127.0.0.1:8000/health", headers={"Origin": origin})
-        with urlopen(request, timeout=5) as response:
-            self.assertEqual(response.status, 200)
-            self.assertEqual(response.headers["Access-Control-Allow-Origin"], origin)
-            self.assertEqual(json.load(response), {"service": "carespace", "status": "ok"})
+        response = self.client.get("/health", headers={"Origin": origin})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Access-Control-Allow-Origin"], origin)
+        self.assertEqual(response.json(), {"service": "carespace", "status": "ok"})
 
     def test_unknown_origin_has_no_cors_grant(self):
-        request = Request(
-            "http://127.0.0.1:8000/health", headers={"Origin": "https://unknown.invalid"}
+        response = self.client.get(
+            "/health", headers={"Origin": "https://unknown.invalid"}
         )
-        with urlopen(request, timeout=5) as response:
-            self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+        self.assertNotIn("Access-Control-Allow-Origin", response.headers)

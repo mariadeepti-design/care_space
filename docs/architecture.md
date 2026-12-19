@@ -4,20 +4,51 @@
 
 The browser loads the React single-page app. React Router selects a page, the shared shell owns temporary event history, and Dashboard checks FastAPI on mount and on manual refresh. The five-second timeout, failed requests and unexpected health payloads produce an unavailable state. The health response describes HTTP service liveness only.
 
-Media remains separate from this request path. Video Analysis uses a temporary object URL. Live Monitoring requests only a camera track after user action. Closing the preview or leaving its route revokes the URL or stops the tracks. No backend media endpoint, database, patient identity, alert queue, training worker or inference runtime exists.
+Media remains separate from this request path. Video Analysis uses a temporary object URL. Live Monitoring requests only a camera track after user action. Closing the preview or leaving its route revokes the URL or stops the tracks. No database, patient identity, alert queue, training worker or inference runtime exists.
+
+## Video API
+
+The API runs as one process with a single extraction slot. Use a dedicated output volume per instance. The slot covers transfer and extraction. A concurrent upload returns HTTP 429. This design does not support replicas sharing storage.
+
+| Method and path | Purpose |
+| --- | --- |
+| GET /api/videos/limits | File, sample and retention limits for the UI |
+| POST /api/videos?sample_fps=1 | Send one multipart file named `file` with a known Content-Length. Accepts supported MP4 and QuickTime MOV containers. Returns HTTP 202 with an opaque `id` after initial validation. |
+| GET /api/videos/{id} | Poll for `processing`, `complete` or `failed`. Processing progress is based on decoded time when duration is known. |
+| GET /api/videos/{id}/frames/{index} | JPEG from the zero-based sample list. Append `?download=true` for an attachment. |
+| DELETE /api/videos/{id} | Delete finished or failed results. Active jobs return HTTP 409. |
+
+Example using a non-sensitive clip and the returned ID
+
+```sh
+API=http://127.0.0.1:8000/api/videos
+curl -fsS -F 'file=@sample.mp4;type=video/mp4' "$API?sample_fps=2"
+ID=replace_with_returned_id
+curl -fsS "$API/$ID"
+# After status becomes complete
+curl -fsS "$API/$ID/frames/0?download=true" -o first-frame.jpg
+curl -fsS -X DELETE "$API/$ID"
+```
+
+FastAPI checks request size before multipart parsing and file size afterward. It validates the suffix, MIME, initial container atom and common file brands and generates filenames independently of client input. Empty, oversized and unsupported uploads receive 400, 413 and 415 respectively. Unknown upload lengths receive 411. The API rejects rates outside 0.1–10. A 202 response does not guarantee the clip is readable.
+
+A background task runs a separate time-limited Python process with an additional 2 GiB virtual address limit on Linux. PyAV forces the MOV demuxer with external data references disabled. The first non-cover video track is decoded in presentation order. OpenCV handles quarter-turn rotations and JPEG encoding. Reported resolution is the encoded raster before rotation. Average FPS divides presented frame count by video duration. The frame sequence uses zero-based `source_index` in JSON and one-based labels in the UI. Exact seconds equal `pts × time_base`. The server rejects missing or decreasing timestamps instead of inventing them.
+
+### Storage and cleanup
+
+Each `VIDEO_OUTPUT_DIR/job-<id>/` contains a marker, atomically replaced `metadata.json` and `frames/0.jpg`, `frames/1.jpg` and so on. The worker never serves the temporary original. The API deletes it after success or failure and removes partial frames on failure. Startup recovers interrupted jobs as failed. The server sweeps marked expired directories at startup, every five minutes and on upload. If stopped, cleanup resumes on startup. Manual deletion is available for finished jobs. No listing endpoint exposes other jobs.
+
+Use an access-controlled gateway and restrict storage and log access. CORS does not authenticate requests. A worker subprocess limits resource consumption but does not provide a security sandbox. Hostile uploads require isolation, patch management and rate limiting. For future horizontal scaling, move work to a durable queue and shared authorized artifact storage before enabling replicas.
 
 ## Planned pipeline
 
 | Boundary | Future responsibility |
 | --- | --- |
-| backend/app/services/video_upload | Authorize the request, validate container, size and duration, and assign an opaque job ID with a deletion deadline |
-| backend/app/services/frame_extraction | Decode bounded batches and retain source timestamps and coordinate transforms |
 | ml/pipeline/human_detection | Locate people per frame |
 | ml/pipeline/pose_estimation | Extract keypoints with visibility and confidence information |
 | ml/pipeline/tracking | Associate multiple people across frames using session-scoped IDs |
 | ml/pipeline/activity_recognition | Classify temporal windows per track and handle insufficient evidence |
 | ml/pipeline/fall_detection | Identify possible falls with validated temporal rules and an uncertainty policy |
-| backend/app/services/alerts | Route reviewable alerts, deduplicate events and record acknowledgement time and role |
 
 Keep compute-intensive jobs outside the web request loop. Version the inputs, model artifacts and event schema before adding workers. A track ID cannot establish patient identity. Define secure enrollment, patient-to-caregiver permissions, audit logging, retention and deletion before handling real care data.
 
